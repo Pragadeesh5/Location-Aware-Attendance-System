@@ -1,0 +1,60 @@
+x-server-env: &server-env
+  NODE_ENV: development
+  PORT: 4000
+  MONGODB_URI: mongodb://mongo:27017/location_attendance
+  FRONTEND_ORIGIN: http://localhost:8080
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in root .env}
+  ADMIN_INVITE: ${ADMIN_INVITE:?Set ADMIN_INVITE in root .env}
+  RATE_LIMIT_SECRET: ${RATE_LIMIT_SECRET:?Set RATE_LIMIT_SECRET in root .env}
+  TRUST_PROXY_HOPS: 1
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+  SMTP_SECURE: "false"
+  SMTP_REQUIRE_TLS: "false"
+  SMTP_FROM: PTC Lab <attendance@example.test>
+  REMINDER_BATCH_SIZE: 5
+services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
+  server:
+    build: ./server
+    environment: *server-env
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  worker:
+    build: ./server
+    command: ["node", "src/jobs/reminderWorker.js"]
+    environment: *server-env
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+  client:
+    build: ./client
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      server:
+        condition: service_healthy
+volumes:
+  mongo_data:

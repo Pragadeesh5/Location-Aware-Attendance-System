@@ -1,0 +1,7 @@
+{
+  "name": "attendance-server", "version": "1.0.0", "private": true, "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {"dev": "node --watch src/index.js", "start": "node src/index.js", "worker": "node src/jobs/reminderWorker.js", "test": "node --test test/*.test.js", "test:integration": "node --test test/integration/*.test.js"},
+  "dependencies": {"bcryptjs": "^3.0.2", "cookie-parser": "^1.4.7", "cors": "^2.8.5", "dotenv": "^16.6.1", "express": "^4.21.2", "express-mongo-sanitize": "^2.2.0", "express-rate-limit": "^7.5.0", "helmet": "^8.1.0", "jsonwebtoken": "^9.0.2", "mongoose": "^8.16.1", "nodemailer": "^7.0.3", "pino": "^9.7.0", "pino-http": "^10.4.0", "zod": "^3.25.67"},
+  "devDependencies": {"supertest": "^7.1.1", "mongodb-memory-server": "^10.1.4"}
+}

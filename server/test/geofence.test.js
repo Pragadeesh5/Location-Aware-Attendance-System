@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { haversineMeters, checkReading } from '../src/utils/geofence.js';
+const now = new Date('2026-12-15T10:00:00Z');
+const session = { startsAt: new Date(now.getTime() - 1000), endsAt: new Date(now.getTime() + 1000), venueSnapshot: { name: 'PTC Lab', latitude: 0, longitude: 0, radiusM: 50 } };
+const reading = { latitude: 0, longitude: 0, accuracyM: 10 };
+test('same location has zero distance', () => assert.equal(haversineMeters(0, 0, 0, 0), 0));
+test('one latitude degree is approximately 111.195 km', () => assert.ok(Math.abs(haversineMeters(0, 0, 1, 0) - 111194.9266) < 0.1));
+test('antimeridian takes the short path', () => assert.ok(haversineMeters(0, 179.999, 0, -179.999) < 223));
+test('accepts inside radius and exact accuracy threshold', () => assert.equal(checkReading(session, { ...reading, accuracyM: 100 }, now), 0));
+test('rejects poor accuracy', () => assert.throws(() => checkReading(session, { ...reading, accuracyM: 100.01 }, now), { code: 'POOR_ACCURACY' }));
+test('rejects outside radius', () => assert.throws(() => checkReading(session, { ...reading, latitude: 0.001 }, now), { code: 'OUTSIDE_RADIUS' }));
+test('start is inclusive', () => assert.equal(checkReading(session, reading, session.startsAt), 0));
+test('end is exclusive', () => assert.throws(() => checkReading(session, reading, session.endsAt), { code: 'SESSION_NOT_ACTIVE' }));
+test('rejects before opening', () => assert.throws(() => checkReading(session, reading, new Date(session.startsAt.getTime() - 1)), { code: 'SESSION_NOT_ACTIVE' }));
+test('uses raw distance at radius boundary', () => {
+  const latitude = 49.999 / 6371000 * 180 / Math.PI;
+  assert.ok(checkReading(session, { ...reading, latitude }, now) < 50);
+  assert.throws(() => checkReading(session, { ...reading, latitude: 50.001 / 6371000 * 180 / Math.PI }, now), { code: 'OUTSIDE_RADIUS' });
+});
